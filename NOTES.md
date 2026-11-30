@@ -329,31 +329,34 @@ Neon initially contained 20 sample records and no parsed Django documents, so ex
 
 ### D10 · Queue and worker
 
-- First run: ___ documents queued, finished in ___ s. Done ___ , skipped ___ , failed ___
-- Pace: ___ s per document (INGEST_RPM = ___ , INGEST_CONCURRENCY = ___ )
+- First run (from `docs/INGEST_REPORT.md`): 20 requested, 20 ok, 0 failed, 2.7 minutes. The report combines done and skipped, so that run's split was not recorded.
+- Verified recovery run: 20 queued, 882.5 s to finish (includes worker restart/retries); done 20, skipped 0, failed 0.
+- Pace: 44.1 s per document over the recovery run (INGEST_RPM = 12 model calls/minute, INGEST_CONCURRENCY = 2).
 
 ### Kill test
 
-- Queued: 20. At the kill: queued ___ , running ___ , done ___ , failed ___
-- After the new worker: done ___ + skipped ___ + failed ___ = ___ (must be 20)
-- Documents in the database: ___ , different ids: ___ (must be equal)
-- The interrupted items came back after ___ s. Why that long:
-- Why nothing was doubled (one sentence, in my own words):
+- Queued: 20. At the kill: queued 18, running 2, done 0, failed 0.
+- After the new worker: done 20 + skipped 0 + failed 0 = 20.
+- Documents in the local database: 40; different ids: 40.
+- The interrupted items came back about 50 s after the kill, when Compose had restarted the worker and its startup hook requeued open items.
+- Why nothing was doubled: each document is keyed by its content hash, and reruns safely reuse that identity.
 
 ### Dead-letter list
 
 | Stage (parse / extract / download / gave up) | Items | What I did |
-|---|---|---|
-| | | |
+|---|---:|---|
+| None in the verified recovery job | 0 | No failed items; dead-letter list was empty. |
 
 ### Live ingestion
 
-- DjangoDesk on Render: ___ of 5 documents done, ___ failed. The reasons:
-- A request without the token gets status ___
+- DjangoDesk on Render (`https://djangodesk-iagt.onrender.com`): 4 of 5 completed at last check (0 done, 4 skipped, 1 still running), 0 failed. The 4 skipped items were already ingested; the fifth was still running, so this is not a final count.
+- A request without the token gets status 401.
 
 ### Week 2 against Monday's estimate
 
-- docs/CAPACITY.md said: ___ pages, ___ tokens. docs/INGEST_REPORT.md says: ___ pages, ___ tokens
-- The difference, and why:
+- docs/CAPACITY.md said: 5,425 pages, 2,869,734 estimated tokens. docs/INGEST_REPORT.md says: 3,311 pages, 1,480,592 estimated tokens.
+- The report is lower by 2,114 pages and 1,389,142 tokens because it covers the ingested set (21 documents in that report), while the capacity estimate uses the larger 793-file start corpus.
 
 ### One thing that went wrong today, and how I fixed it
+
+The large PDF item timed out twice while waiting for the shared 12 RPM pacing slot; the worker's per-job timeout is 60 seconds. Restarting the worker requeued the open item, and the job eventually finished with all 20 items done and no duplicates (882.5 seconds total).
