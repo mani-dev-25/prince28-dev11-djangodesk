@@ -4,6 +4,16 @@ from pathlib import Path
 
 CHUNK_SIZE = 3000
 
+# Shared Markdown syntax used by both parsing and structure-aware chunking.
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+HEADING = re.compile(r"^\s*(#{1,6})\s+(.+?)\s*#*\s*$")
+
+
+def heading_title(value: str) -> str:
+    """Return a Markdown heading title without its optional closing hashes."""
+    return value.strip().strip("#").strip()
+
+
 SUPPORTED_EXTENSIONS = {
     ".txt",
     ".md",
@@ -47,9 +57,9 @@ def clean_text(content: str) -> str:
 
 
 def extract_heading(line: str):
-    match = re.match(r"^\s*(#{1,6})\s+(.+?)\s*#*\s*$", line)
+    match = HEADING.match(line)
     if match:
-        return match.group(2).strip(), len(match.group(1))
+        return heading_title(match.group(2)), len(match.group(1))
     return None
 
 

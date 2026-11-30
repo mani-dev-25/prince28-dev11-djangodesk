@@ -360,3 +360,70 @@ Neon initially contained 20 sample records and no parsed Django documents, so ex
 ### One thing that went wrong today, and how I fixed it
 
 The large PDF item timed out twice while waiting for the shared 12 RPM pacing slot; the worker's per-job timeout is 60 seconds. Restarting the worker requeued the open item, and the job eventually finished with all 20 items done and no duplicates (882.5 seconds total).
+
+## D11 · Chunking: two strategies
+
+<!-- chunks:start -->
+| | fixed | structure |
+|---|---|---|
+| Documents | 11 | 11 |
+| Chunks | 4,343 | 5,955 |
+| Parents (bigger context) | 0 | 1,393 |
+| Tokens in all chunks | 1,724,345 | 1,469,544 |
+| Smallest | 167 | 1 |
+| 10% are below | 395 | 42 |
+| Median | 398 | 268 |
+| 90% are below | 399 | 395 |
+| Largest | 400 | 770 |
+| Tiny (under 20 tokens) | 0 | 264 |
+| Over the limit | 0 | 332 |
+| Exact duplicates | 0 | 39 |
+| Document with most chunks | Django Full Documentation (94%) | Django Full Documentation (95%) |
+| of kind `code` | 0 | 177 |
+| of kind `list` | 0 | 202 |
+| of kind `text` | 4,343 | 5,576 |
+
+Chunk limit: 400 tokens. Histogram (tokens: chunks):
+
+```
+fixed
+       0-49                                0
+      50-99                                0
+    100-199                                2
+    200-299                                5
+    300-399 ############################## 4335
+    400-599                                1
+    600-999                                0
+      1000+                                0
+structure
+       0-49 #########                      704
+      50-99 #########                      699
+    100-199 #############                  1015
+    200-299 ##########                     772
+    300-399 ############################## 2405
+    400-599 ####                           281
+    600-999 #                              79
+      1000+                                0
+```
+<!-- chunks:end -->
+
+### D11 · My decision
+
+Spot checks (5 per strategy, seed 11). For each: could it answer a question on its own?
+
+| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem (cut table, mid-sentence, no section…) |
+|---|---|---|---:|---|---|
+| 1 | structure | Django Full Documentation, 1902 | 72 | No | Code fragment crosses into a new chapter; no section heading. |
+| 2 | structure | Django Full Documentation, 1905 | 322 | Partly | Starts mid-example and mixes a date truncation reference with console output. |
+| 3 | structure | Django Full Documentation, 1978 | 341 | No | Oracle settings list starts without its section and ends mid-reference. |
+| 4 | structure | Django Full Documentation, 2190 | 172 | No | Isolated URLconf code fragment with no section context. |
+| 5 | structure | Django Full Documentation, 2424 | 404 | Partly | Historical security notes start mid-list and cut off during a bullet. |
+| 6 | fixed | Django Full Documentation, 1201 | 398 | Partly | SQL example is useful, but the chunk begins with unrelated GIS text and cuts off mid-sentence. |
+| 7 | fixed | Django Full Documentation, 2815 | 399 | No | Starts in a continuation and cuts off an instruction before its explanation. |
+| 8 | fixed | Django Full Documentation, 2818 | 399 | Partly | Release note starts mid-sentence; the later sections are readable but unrelated. |
+| 9 | fixed | Django Full Documentation, 2917 | 398 | Partly | Lint instructions are clear, but unrelated link-check material follows and it ends at a warning. |
+| 10 | fixed | Database Queries, 6 | 398 | Yes | Explains same-related-object versus separate-related-object filtering; the example continues beyond the chunk. |
+
+- The chunk that holds the answer to my question 1 ("What is the difference between select_related and prefetch_related?"): structure chunk **8143** (page **1796**), fixed chunk **14940** (page **1796**). I would rather show the model the **fixed** chunk: it explains that `select_related` uses a SQL join for single-valued relations, while `prefetch_related` fetches separately and joins in Python for broader relation types.
+- I chose the **fixed** strategy because row **10** is understandable on its own, and the spot checks showed fixed chunks stayed close to the 400-token limit (median 398, none over 400), while structure had 264 tiny chunks and 332 over the limit.
+- Chunk size: **400 tokens**, because the sampled answer fits at that size and the fixed chunks cluster tightly around the limit.
