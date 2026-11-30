@@ -21,7 +21,7 @@ from djangodesk.db.chunks import ChunkRepository
 from djangodesk.db.models import Document, IngestItem
 from djangodesk.ingest.chunk import chunk_pages
 from djangodesk.ingest.fetch import RETRYABLE, HostGate, Robots, Source, fetch_one
-from djangodesk.ingest.parse import ParseError, parse_file
+from djangodesk.ingest.parse import ParseError, parse_document
 from djangodesk.ingest.store import document_id, save_document, save_failure
 from djangodesk.llm.extract import document_text, extract, save
 
@@ -120,7 +120,7 @@ async def process(ctx: dict, session: AsyncSession, item: IngestItem) -> tuple[s
         status = "skipped"  # until this run adds something new
         if document is None:
             try:
-                parsed = await asyncio.to_thread(parse_file, path)
+                parsed = await asyncio.to_thread(parse_document, path)
             except ParseError as error:
                 await save_failure(session, record, error)
                 await session.commit()  # preserve the failure before marking the queue item failed
