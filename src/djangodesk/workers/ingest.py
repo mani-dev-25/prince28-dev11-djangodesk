@@ -124,8 +124,10 @@ async def process(ctx: dict, session: AsyncSession, item: IngestItem) -> tuple[s
                 parsed = await asyncio.to_thread(parse_file, path)
             except ParseError as error:
                 await save_failure(session, record, error)
+                await session.commit()  # preserve the parse failure record
                 raise Permanent(f"parse: {error.reason}") from error
             await save_document(session, record, parsed)
+            await session.commit()  # preserve parsing before extraction can fail
             document = await session.scalar(select(Document).where(Document.external_id == doc_id))
             status = "done"
     pages = int(document.metadata_.get("pages", 0))
