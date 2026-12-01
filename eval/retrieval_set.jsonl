@@ -8,3 +8,4 @@
 {"q": "How does the ORM protect against SQL injection, and when is raw() unsafe?", "expect": [{"doc": "raw", "page": 1}]}
 {"q": "When should I use iterator() on a large queryset?", "expect": [{"doc": "queryset", "page": 1}]}
 {"q": "How do I count related objects per row without N+1 queries?", "expect": [{"doc": "aggregation", "page": 1}]}
+{"q": "Django-வில் select_related மற்றும் prefetch_related இடையிலான வேறுபாடு என்ன?", "expect": [{"doc": "queries", "page": 1}]}

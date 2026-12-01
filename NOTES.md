@@ -462,3 +462,11 @@ Rank of the first right chunk for every question (- = not in the top 20):
 ### One thing that went wrong today, and how I fixed it
 
 The first embedding run exceeded Gemini’s quota (HTTP 429) because the full-documentation PDF had added 3,095 pages and 11,098 chunks. I removed that PDF’s database content and narrowed the active manifest and source list. The active corpus now has 237 fixed-strategy chunk texts. The failed run’s elapsed time was not captured.
+
+
+### D12 · Stretch tasks
+
+- Strategy comparison: `embed_corpus.py --strategy fixed` reported 237 fixed chunk texts, all cached, `embedded=0`, `requests=0`. The saved fixed retrieval result is hit@5 0% for gemini-embedding-001 and 11% for gemini-embedding-2. The structure run reached 240/278 document vectors for gemini-embedding-001, then hit HTTP 429; gemini-embedding-2 structure vectors and retrieval scores were not completed. I cannot conclude whether fixed beat structure. The temporary strategy override was restored; `.env` remains `CHUNK_STRATEGY=fixed`.
+- Best top score per question (maximum across the two models): Q1 0.702; Q2 0.720; Q3 0.762; Q4 0.634; Q5 0.744; Q6 (unanswerable) 0.633; Q7 0.665; Q8 0.648; Q9 0.723; Q10 0.678. A provisional refusal line is 0.6335, between Q6 and the lowest answerable score (Q4, 0.634). The margin is only 0.001 and the scores are rounded, so this is not a robust threshold yet.
+- Added Tamil Q1 to `eval/retrieval_set.jsonl` with the same expected document and page. Its Gemini comparison remains pending because of the 429 quota error.
+- The supplied cosine command returns 0.866, not 1.0, because `fee for late payment` contains the extra word `for`. With the same words reordered (`fee for late payment` / `payment late for fee`), the fake vectors have cosine 1.0: it hashes a bag of words and ignores order. A real embedding model can account for word order and context, so its cosine need not be 1.0.
