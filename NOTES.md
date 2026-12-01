@@ -427,3 +427,38 @@ Spot checks (5 per strategy, seed 11). For each: could it answer a question on i
 - The chunk that holds the answer to my question 1 ("What is the difference between select_related and prefetch_related?"): structure chunk **8143** (page **1796**), fixed chunk **14940** (page **1796**). I would rather show the model the **fixed** chunk: it explains that `select_related` uses a SQL join for single-valued relations, while `prefetch_related` fetches separately and joins in Python for broader relation types.
 - I chose the **fixed** strategy because row **10** is understandable on its own, and the spot checks showed fixed chunks stayed close to the 400-token limit (median 398, none over 400), while structure had 264 tiny chunks and 332 over the limit.
 - Chunk size: **400 tokens**, because the sampled answer fits at that size and the fixed chunks cluster tightly around the limit.
+
+## D12 · Embedding models compared
+
+<!-- embeddings:start -->
+| Model @ size | Hit@5 | MRR | Vectors | MB | ms per question | Best score: answerable (median) | unanswerable (max) |
+|---|---|---|---|---|---|---|---|
+| gemini-embedding-001 @ 768 | 0% | 0.02 | 237 | 0.7 | 176 | 0.68 | 0.58 |
+| gemini-embedding-2 @ 768 | 11% | 0.06 | 237 | 0.7 | 137 | 0.70 | 0.63 |
+
+Rank of the first right chunk for every question (- = not in the top 20):
+
+| # | Question | gemini-embedding-001 @ 768 | gemini-embedding-2 @ 768 |
+|---|---|---|---|
+| 1 | What is the difference between select_related and prefetch_related? | 17 | 6 |
+| 2 | How does Django protect against CSRF? | - | - |
+| 3 | What does QuerySet.only() do? | - | 8 |
+| 4 | Our order list admin page shows customer name, product names and total | - | - |
+| 5 | Compare F expressions and Python-side updates for incrementing a count | - | - |
+| 6 | When should I use db_index=True versus a composite index in Meta.index | - | - |
+| 7 | How does the ORM protect against SQL injection, and when is raw() unsa | 9 | 4 |
+| 8 | When should I use iterator() on a large queryset? | - | - |
+| 9 | How do I count related objects per row without N+1 queries? | - | - |
+<!-- embeddings:end -->
+
+### D12 · Embeddings
+
+- First full run: 4,343 chunk texts total (4,311 remaining after the 32-text probe); it reached 960/4,311 before HTTP 429. About 64 requests were attempted (60 successful 16-text batches plus 4 retries); elapsed minutes were not reported because the run stopped early.
+- Second run/cache check: gemini-embedding-001 embedded=0 corpus requests=0 (chunk cache hit). The comparison still sent query embeddings; it embedded 237 corpus chunks for gemini-embedding-2.
+- I chose gemini-embedding-2 at 768 numbers because it scored better: hit@5 11% against 0% for gemini-embedding-001, with lower question latency (137 ms vs 176 ms). Overall retrieval is still weak: 1 of 9 answerable questions was correct in the top five.
+- A question both models got wrong: “How does Django protect against CSRF?” The retrieved chunks were about settings and forms; the indexed corpus lacked a useful CSRF passage, so corpus coverage is the likely cause.
+- Best score of unanswerable question 6: 0.633 (gemini-embedding-2). Lowest best score of an answerable one: 0.634 (question 4, gemini-embedding-2).
+
+### One thing that went wrong today, and how I fixed it
+
+The first embedding run exceeded Gemini’s quota (HTTP 429) because the full-documentation PDF had added 3,095 pages and 11,098 chunks. I removed that PDF’s database content and narrowed the active manifest and source list. The active corpus now has 237 fixed-strategy chunk texts. The failed run’s elapsed time was not captured.

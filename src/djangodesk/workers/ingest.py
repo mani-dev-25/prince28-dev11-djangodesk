@@ -1,4 +1,4 @@
-"""One job = one document: get the file, parse it, extract its record, cut it into chunks.
+"""One job = one document: get the file, parse it, extract its record, chunk it, embed it.
 
 A job can run twice (the worker died, or a retry). That is safe, because every step first
 checks what is already in the database: a document is identified by its content hash.
@@ -20,8 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from djangodesk.db.chunks import ChunkRepository
 from djangodesk.db.models import Document, IngestItem
 from djangodesk.ingest.chunk import chunk_pages
+from djangodesk.ingest.embed import EmbeddingError, embed_chunks
 from djangodesk.ingest.fetch import RETRYABLE, HostGate, Robots, Source, fetch_one
-from djangodesk.ingest.parse import ParseError, parse_document
+from djangodesk.ingest.parse import ParseError, parse_file
 from djangodesk.ingest.store import document_id, save_document, save_failure
 from djangodesk.llm.extract import document_text, extract, save
 
@@ -120,13 +121,13 @@ async def process(ctx: dict, session: AsyncSession, item: IngestItem) -> tuple[s
         status = "skipped"  # until this run adds something new
         if document is None:
             try:
-                parsed = await asyncio.to_thread(parse_document, path)
+                parsed = await asyncio.to_thread(parse_file, path)
             except ParseError as error:
                 await save_failure(session, record, error)
-                await session.commit()  # preserve the failure before marking the queue item failed
+                await session.commit()  # preserve the parse failure record
                 raise Permanent(f"parse: {error.reason}") from error
             await save_document(session, record, parsed)
-            await session.commit()  # keep the parse if extraction fails and needs a retry
+            await session.commit()  # preserve parsing before extraction can fail
             document = await session.scalar(select(Document).where(Document.external_id == doc_id))
             status = "done"
     pages = int(document.metadata_.get("pages", 0))
@@ -155,6 +156,22 @@ async def process(ctx: dict, session: AsyncSession, item: IngestItem) -> tuple[s
         )
         await chunks.replace(document, settings.chunk_strategy, pieces)
         status = "done"
+    embedder = ctx.get("embedder")  # None without a key: chunks are stored, not embedded
+    if embedder:
+        try:
+            made = await embed_chunks(
+                session,
+                embedder,
+                settings.chunk_strategy,
+                batch=settings.embed_batch,
+                pace=ctx.get("embed_pace"),
+                document_id=document.id,
+            )
+        except EmbeddingError as error:
+            if error.status in (400, 401, 403, 404):  # a wrong key or model: retrying won't help
+                raise Permanent(f"embed: {error}") from error
+            raise  # 429, 5xx, network: the queue tries again in 30 s
+        status = "done" if made["embedded"] else status
     if problem:
         raise Permanent(problem)
     return status, pages

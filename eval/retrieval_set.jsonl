@@ -1,0 +1,10 @@
+{"q": "What is the difference between select_related and prefetch_related?", "expect": [{"doc": "queries", "page": 1}]}
+{"q": "How does Django protect against CSRF?", "expect": [{"doc": "csrf", "page": 1}]}
+{"q": "What does QuerySet.only() do?", "expect": [{"doc": "queries", "page": 1}]}
+{"q": "Our order list admin page shows customer name, product names and total for 500 orders and makes 1,500 queries. How do we fix it, and how many queries will it make after?", "expect": [{"doc": "optimization", "page": 1}]}
+{"q": "Compare F expressions and Python-side updates for incrementing a counter safely.", "expect": [{"doc": "expressions", "page": 1}]}
+{"q": "Why is our production site slow today?", "expect": []}
+{"q": "When should I use db_index=True versus a composite index in Meta.indexes?", "expect": [{"doc": "indexes", "page": 1}]}
+{"q": "How does the ORM protect against SQL injection, and when is raw() unsafe?", "expect": [{"doc": "raw", "page": 1}]}
+{"q": "When should I use iterator() on a large queryset?", "expect": [{"doc": "queryset", "page": 1}]}
+{"q": "How do I count related objects per row without N+1 queries?", "expect": [{"doc": "aggregation", "page": 1}]}
